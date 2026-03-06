@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>STAFF PORTAL</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root { --bg-color: #0d0d0d; --card-bg: #1a1a1a; --accent-enji: #7f0019; --neon-cyan: #00ffcc; --text-color: #f0f0f0; }
+    body { background-color: var(--bg-color); color: var(--text-color); font-family: sans-serif; margin: 0; padding: 20px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 400px; margin-top: 40px; }
+    .card { background: var(--card-bg); padding: 30px; border-radius: 20px; border: 1px solid var(--accent-enji); text-align: center; box-shadow: 0 0 20px rgba(127, 0, 25, 0.3); }
+    h2 { font-size: 20px; letter-spacing: 2px; margin-bottom: 25px; color: var(--neon-cyan); }
+    select, input { width: 100%; padding: 15px; background: #222; color: #fff; border: 1px solid #444; border-radius: 10px; font-size: 16px; margin-bottom: 20px; box-sizing: border-box; display: block; }
+    .login-btn { width: 100%; padding: 18px; background: var(--neon-cyan); color: #000; border: none; border-radius: 10px; font-size: 18px; font-weight: bold; cursor: pointer; }
+    .total-box { margin: 20px 0; padding: 20px; background: #222; border-radius: 10px; border-left: 5px solid var(--accent-enji); }
+    .history-table { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 14px; }
+    .history-table th { color: #888; text-align: left; padding: 10px 5px; border-bottom: 1px solid #444; }
+    .history-table td { padding: 12px 5px; border-bottom: 1px solid #222; text-align: left; }
+    .logout-btn { background: none; color: #666; border: 1px solid #333; padding: 10px; margin-top: 30px; border-radius: 5px; cursor: pointer; width: 100%; }
+    #loading { display: none; color: var(--neon-cyan); margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card" id="loginSection">
+      <h2>STAFF LOGIN</h2>
+      <div id="loading">接続中...</div>
+      <select id="nameList"><option value="">名前を選択してください</option></select>
+      <input type="password" id="pinInput" placeholder="4桁の暗証番号" inputmode="numeric">
+      <button class="login-btn" id="loginBtn" onclick="login()">実績を確認する</button>
+    </div>
+
+    <div id="displayArea" style="display:none; width:100%;">
+      <div class="card">
+        <h3 id="userName" style="margin-top:0; color:var(--neon-cyan);"></h3>
+        <div class="total-box">
+          <div style="font-size:12px; color:#888; margin-bottom:5px;">累計支給額 (概算)</div>
+          <div style="font-size:28px; color:#ff0033; font-weight:bold" id="totalPay">¥0</div>
+        </div>
+        <table class="history-table">
+          <thead><tr><th>日付</th><th>時間</th><th>金額</th></tr></thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+        <button class="logout-btn" onclick="location.reload()">ログアウト</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- ここにお使いのGASのURLを貼り付けてください ---
+    const WEB_APP_URL = "https://script.google.com/macros/s/kdRUb561GzifG6G_KE1VIh3seGI3L0IfwCrFotBwQYASPFQBJg80QwA/exec";
+
+    // 起動時に名前リストを取得
+    window.onload = () => {
+      document.getElementById('loading').style.display = 'block';
+      // GASの getNameList 関数を外部から叩く
+      fetch(`${WEB_APP_URL}?action=getNameList`)
+        .then(response => response.json())
+        .then(list => {
+          const select = document.getElementById('nameList');
+          list.forEach(name => {
+            let opt = document.createElement('option');
+            opt.value = opt.textContent = name;
+            select.appendChild(opt);
+          });
+          document.getElementById('loading').style.display = 'none';
+        })
+        .catch(err => {
+          console.error(err);
+          alert("データ取得に失敗しました。GASのデプロイ設定を確認してください。");
+        });
+    };
+
+    function login() {
+      const name = document.getElementById('nameList').value;
+      const pin = document.getElementById('pinInput').value;
+      const btn = document.getElementById('loginBtn');
+      
+      if (!name || !pin) return alert("入力してください");
+      
+      btn.disabled = true;
+      btn.textContent = "認証中...";
+
+      // GASの getStaffHistorySecure 関数に相当するデータを取得
+      fetch(`${WEB_APP_URL}?page=view&name=${encodeURIComponent(name)}&pin=${pin}`)
+        .then(res => res.json())
+        .then(data => {
+          if (data.error) {
+            alert(data.error);
+            btn.disabled = false;
+            btn.textContent = "実績を確認する";
+            return;
+          }
+          document.getElementById('loginSection').style.display = 'none';
+          document.getElementById('displayArea').style.display = 'block';
+          document.getElementById('userName').textContent = name + " 様";
+          document.getElementById('totalPay').textContent = "¥" + data.total;
+          
+          const body = document.getElementById('historyBody');
+          body.innerHTML = '';
+          data.history.forEach(item => {
+            body.innerHTML += `<tr><td>${item.date}</td><td>${item.hours}h</td><td>¥${item.pay}</td></tr>`;
+          });
+        });
+    }
+  </script>
+</body>
+</html>
